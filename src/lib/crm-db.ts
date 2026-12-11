@@ -2,8 +2,8 @@ import { createClient } from "@supabase/supabase-js";
 
 // The CRM data and its accounts live in the owner's own Supabase project, not in Lovable Cloud.
 // Both values are public (publishable key); access is enforced by that project's table policies.
-export const CRM_SUPABASE_URL = "https://ofvvctsptciktbppmfys.supabase.co";
-export const CRM_SUPABASE_KEY = "sb_publishable_Z9WcpIrWLbcoJ4w8Qjq4iA_abz6V83g";
+export const CRM_SUPABASE_URL = "https://epllwqpsxbwdkqddstex.supabase.co";
+export const CRM_SUPABASE_KEY = "sb_publishable_mZ6OuatXlnzAuB4E2ULA7w_GedZ4l-X";
 
 export type CrmDatabase = {
   public: {
@@ -86,5 +86,6 @@ export function crmFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
 
 export const crmDb = createClient<CrmDatabase>(CRM_SUPABASE_URL, CRM_SUPABASE_KEY, {
   global: { fetch: crmFetch },
-  auth: { storageKey: "autoflow-crm-auth" },
+  // Keyed by project, so a session saved for a previous project is never reused.
+  auth: { storageKey: `autoflow-crm-auth-${new URL(CRM_SUPABASE_URL).hostname.split(".")[0] ?? "default"}` },
 });
