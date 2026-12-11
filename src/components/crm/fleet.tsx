@@ -2,8 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
 import { type Car, type CarStatus, formatUsd, toCarStatus } from "@/lib/crm";
+import { crmDb } from "@/lib/crm-db";
 import { cn } from "@/lib/utils";
 
 const STATUS_LABEL: Record<CarStatus, string> = {
@@ -41,7 +41,7 @@ function StatusBadge({ status }: { status: CarStatus }) {
 function CarActions(props: {
   car: Car;
   busy: boolean;
-  onChange: (id: string, status: CarStatus) => void;
+  onChange: (car: Car, status: CarStatus) => void;
 }) {
   return (
     <>
@@ -52,7 +52,7 @@ function CarActions(props: {
           variant="outline"
           size="sm"
           disabled={props.busy}
-          onClick={() => props.onChange(props.car.id, action.to)}
+          onClick={() => props.onChange(props.car, action.to)}
         >
           {action.label}
         </Button>
@@ -64,12 +64,18 @@ function CarActions(props: {
 export function Fleet({ cars }: { cars: Car[] }) {
   const queryClient = useQueryClient();
   const changeStatus = useMutation({
-    mutationFn: async (input: { id: string; status: CarStatus }) => {
-      const { error } = await supabase
-        .from("cars")
-        .update({ status: input.status })
-        .eq("id", input.id);
+    mutationFn: async (input: { id: string; from: CarStatus; status: CarStatus }) => {
+      const { error } = await crmDb.from("cars").update({ status: input.status }).eq("id", input.id);
       if (error) throw error;
+      // A returned car closes its active bookings.
+      if (input.from === "rented") {
+        const { error: bookingError } = await crmDb
+          .from("bookings")
+          .update({ status: "completed" })
+          .eq("car_id", input.id)
+          .eq("status", "active");
+        if (bookingError) throw bookingError;
+      }
       return input.status;
     },
     onSuccess: async (status) => {
@@ -81,7 +87,8 @@ export function Fleet({ cars }: { cars: Car[] }) {
     },
     onError: () => toast.error("Не вдалося змінити статус авто"),
   });
-  const onChange = (id: string, status: CarStatus) => changeStatus.mutate({ id, status });
+  const onChange = (car: Car, status: CarStatus) =>
+    changeStatus.mutate({ id: car.id, from: toCarStatus(car.status), status });
 
   return (
     <section aria-labelledby="fleet-title" className="rounded-xl border bg-card shadow-card">
@@ -113,7 +120,7 @@ export function Fleet({ cars }: { cars: Car[] }) {
                 <tr key={car.id} className="transition-colors hover:bg-muted/40">
                   <td className="px-5 py-3 font-medium">{car.model}</td>
                   <td className="px-5 py-3 font-mono text-xs text-muted-foreground">
-                    {car.license_plate}
+                    {car.plate_number}
                   </td>
                   <td className="px-5 py-3 tabular-nums">{formatUsd(car.daily_rate)}</td>
                   <td className="px-5 py-3">
@@ -136,7 +143,7 @@ export function Fleet({ cars }: { cars: Car[] }) {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{car.model}</p>
                     <p className="mt-0.5 font-mono text-xs text-muted-foreground">
-                      {car.license_plate} · {formatUsd(car.daily_rate)}/день
+                      {car.plate_number} · {formatUsd(car.daily_rate)}/день
                     </p>
                   </div>
                   <StatusBadge status={toCarStatus(car.status)} />

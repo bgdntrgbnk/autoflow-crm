@@ -1,13 +1,12 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { supabase } from "@/integrations/supabase/client";
-import type { Tables } from "@/integrations/supabase/types";
+import { type CrmDatabase, crmDb } from "./crm-db";
 
-export type Car = Tables<"cars">;
-export type Booking = Tables<"bookings">;
+export type Car = CrmDatabase["public"]["Tables"]["cars"]["Row"];
+export type Booking = CrmDatabase["public"]["Tables"]["bookings"]["Row"];
 export type CarStatus = "available" | "rented" | "maintenance";
 
-export function toCarStatus(value: string): CarStatus {
+export function toCarStatus(value: string | null): CarStatus {
   return value === "rented" || value === "maintenance" ? value : "available";
 }
 
@@ -19,13 +18,13 @@ export function bookingTotal(days: number, dailyRate: number): number {
 
 export function computeKpis(
   cars: ReadonlyArray<Pick<Car, "status">>,
-  bookings: ReadonlyArray<Pick<Booking, "status" | "total_amount">>,
+  bookings: ReadonlyArray<Pick<Booking, "status" | "total_price">>,
 ) {
   return {
     totalCars: cars.length,
     availableCars: cars.filter((car) => car.status === "available").length,
     activeBookings: bookings.filter((booking) => booking.status === "active").length,
-    revenue: bookings.reduce((sum, booking) => sum + booking.total_amount, 0),
+    revenue: bookings.reduce((sum, booking) => sum + booking.total_price, 0),
   };
 }
 
@@ -43,16 +42,16 @@ export function formatUsd(amount: number): string {
 export const accessQuery = queryOptions({
   queryKey: ["access"],
   queryFn: async () => {
-    const { data, error } = await supabase.from("user_roles").select("role");
-    if (error) throw error;
-    return data.some((row) => row.role === "admin");
+    // A missing function or permission counts as "no access": the page then explains what to do.
+    const { data, error } = await crmDb.rpc("is_crm_admin");
+    return !error && data === true;
   },
 });
 
 export const carsQuery = queryOptions({
   queryKey: ["cars"],
   queryFn: async () => {
-    const { data, error } = await supabase.from("cars").select("*").order("model");
+    const { data, error } = await crmDb.from("cars").select("*").order("model");
     if (error) throw error;
     return data;
   },
@@ -61,7 +60,7 @@ export const carsQuery = queryOptions({
 export const bookingsQuery = queryOptions({
   queryKey: ["bookings"],
   queryFn: async () => {
-    const { data, error } = await supabase
+    const { data, error } = await crmDb
       .from("bookings")
       .select("*")
       .order("created_at", { ascending: false });

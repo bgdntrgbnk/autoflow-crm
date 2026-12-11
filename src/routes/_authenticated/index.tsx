@@ -12,8 +12,8 @@ import { BookingDialog } from "@/components/crm/booking-dialog";
 import { Fleet } from "@/components/crm/fleet";
 import { KpiCards } from "@/components/crm/kpi-cards";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
 import { accessQuery, bookingsQuery, carsQuery, computeKpis } from "@/lib/crm";
+import { crmDb } from "@/lib/crm-db";
 
 export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
@@ -51,7 +51,7 @@ function useSignOut() {
   return async () => {
     await queryClient.cancelQueries();
     queryClient.clear();
-    await supabase.auth.signOut();
+    await crmDb.auth.signOut();
     await navigate({ to: "/auth", replace: true });
   };
 }
@@ -114,7 +114,8 @@ function NoAccess() {
         <ShieldAlert className="size-8 text-muted-foreground" aria-hidden="true" />
         <h1 className="mt-4 text-lg font-semibold tracking-tight">Немає доступу</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Цей акаунт не має доступу до CRM. Зверніться до адміністратора AutoFlow.
+          Цей акаунт ще не має доступу до таблиць CRM. Доступ відкриває власник бази у своєму
+          проєкті Supabase.
         </p>
       </main>
     </div>

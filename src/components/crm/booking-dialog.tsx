@@ -24,8 +24,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { supabase } from "@/integrations/supabase/client";
-import { bookingTotal, type Car, formatUsd } from "@/lib/crm";
+import { bookingTotal, type Car, formatUsd, toCarStatus } from "@/lib/crm";
+import { crmDb } from "@/lib/crm-db";
 import { notifyBookingWebhook } from "@/lib/webhooks.functions";
 
 const formSchema = z.object({
@@ -52,7 +52,7 @@ export function BookingDialog({ cars }: { cars: Car[] }) {
   const [days, setDays] = useState("1");
   const [error, setError] = useState<string | null>(null);
 
-  const available = cars.filter((car) => car.status === "available");
+  const available = cars.filter((car) => toCarStatus(car.status) === "available");
   const selected = available.find((car) => car.id === carId);
   const total = selected ? bookingTotal(Number(days), selected.daily_rate) : 0;
 
@@ -66,19 +66,39 @@ export function BookingDialog({ cars }: { cars: Car[] }) {
 
   const createBooking = useMutation({
     mutationFn: async (input: z.infer<typeof formSchema>) => {
-      const { data, error: rpcError } = await supabase.rpc("create_booking", {
-        _car_id: input.carId,
-        _customer_name: input.name,
-        _customer_phone: input.phone,
-        _days: input.days,
-      });
-      if (rpcError) throw rpcError;
+      const car = available.find((item) => item.id === input.carId);
+      if (!car) throw new Error("car is not available");
+
+      // Claim the car first, so two people cannot book the same car at once.
+      const claim = crmDb.from("cars").update({ status: "rented" }).eq("id", car.id);
+      const { data: claimed, error: claimError } = await (
+        car.status === null ? claim.is("status", null) : claim.eq("status", car.status)
+      ).select("id");
+      if (claimError) throw claimError;
+      if (claimed.length === 0) throw new Error("car is not available");
+
+      const { data, error: insertError } = await crmDb
+        .from("bookings")
+        .insert({
+          car_id: car.id,
+          client_name: input.name,
+          client_phone: input.phone,
+          days: input.days,
+          total_price: bookingTotal(input.days, car.daily_rate),
+          status: "active",
+        })
+        .select()
+        .single();
+      if (insertError) {
+        await crmDb.from("cars").update({ status: "available" }).eq("id", car.id);
+        throw insertError;
+      }
       return data;
     },
     onSuccess: async (booking) => {
       const car = cars.find((item) => item.id === booking.car_id);
       toast.success("Бронь створено", {
-        description: `${booking.customer_name} · ${formatUsd(booking.total_amount)}`,
+        description: `${booking.client_name} · ${formatUsd(booking.total_price)}`,
       });
       setOpen(false);
       reset();
@@ -95,7 +115,7 @@ export function BookingDialog({ cars }: { cars: Car[] }) {
             booking,
             car: {
               model: car.model,
-              license_plate: car.license_plate,
+              plate_number: car.plate_number,
               daily_rate: car.daily_rate,
             },
           },

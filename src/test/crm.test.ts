@@ -20,8 +20,8 @@ describe("KPIs", () => {
     const kpis = computeKpis(
       [{ status: "available" }, { status: "rented" }, { status: "maintenance" }],
       [
-        { status: "active", total_amount: 195 },
-        { status: "completed", total_amount: 100 },
+        { status: "active", total_price: 195 },
+        { status: "completed", total_price: 100 },
       ],
     );
     expect(kpis).toEqual({ totalCars: 3, availableCars: 1, activeBookings: 1, revenue: 295 });

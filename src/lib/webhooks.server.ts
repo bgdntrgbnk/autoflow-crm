@@ -1,16 +1,7 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-
-import type { Database } from "@/integrations/supabase/types";
-
 export type WebhookResult = { ok: true } | { ok: false; reason: "not_configured" | "failed" };
 export type ReportResult =
   | { ok: true; markdown: string }
   | { ok: false; reason: "not_configured" | "failed" | "empty" };
-
-export async function isAdmin(client: SupabaseClient<Database>, userId: string): Promise<boolean> {
-  const { data, error } = await client.rpc("has_role", { _user_id: userId, _role: "admin" });
-  return !error && data === true;
-}
 
 const TEXT_KEYS = ["report", "output", "markdown", "text", "content", "message", "data", "result"];
 

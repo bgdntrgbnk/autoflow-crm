@@ -1,24 +1,23 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-
-import { isAdmin, postBookingWebhook, requestFleetReport } from "./webhooks.server";
+import { requireCrmAdmin } from "./crm-auth-middleware";
+import { postBookingWebhook, requestFleetReport } from "./webhooks.server";
 
 const bookingWebhookSchema = z.object({
   booking: z.object({
     id: z.string().uuid(),
     car_id: z.string().uuid(),
-    customer_name: z.string().min(1).max(200),
-    customer_phone: z.string().min(1).max(50),
+    client_name: z.string().min(1).max(200),
+    client_phone: z.string().min(1).max(50),
     days: z.number().int().positive(),
-    total_amount: z.number().nonnegative(),
-    status: z.string().max(30),
-    created_at: z.string().max(60),
+    total_price: z.number().nonnegative(),
+    status: z.string().max(30).nullable(),
+    created_at: z.string().max(60).nullable(),
   }),
   car: z.object({
     model: z.string().max(200),
-    license_plate: z.string().max(50),
+    plate_number: z.string().max(50),
     daily_rate: z.number().nonnegative(),
   }),
 });
@@ -30,17 +29,11 @@ const reportSchema = z.object({
 });
 
 export const notifyBookingWebhook = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireCrmAdmin])
   .inputValidator((data) => bookingWebhookSchema.parse(data))
-  .handler(async ({ data, context }) => {
-    if (!(await isAdmin(context.supabase, context.userId))) throw new Error("Forbidden");
-    return postBookingWebhook(data);
-  });
+  .handler(async ({ data }) => postBookingWebhook(data));
 
 export const generateFleetReport = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireCrmAdmin])
   .inputValidator((data) => reportSchema.parse(data))
-  .handler(async ({ data, context }) => {
-    if (!(await isAdmin(context.supabase, context.userId))) throw new Error("Forbidden");
-    return requestFleetReport(data);
-  });
+  .handler(async ({ data }) => requestFleetReport(data));

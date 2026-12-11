@@ -48,11 +48,16 @@ Common findings:
 
 ## AutoFlow CRM
 
+- Cars, bookings and accounts live in the owner's own Supabase project, reached through `crmDb`
+  in `src/lib/crm-db.ts` (email + password sign-in there). The Lovable Cloud tables and
+  `@/integrations/supabase/client` are not used for CRM data: do not read or write them.
+- Column names follow the owner's schema (`plate_number`, `client_name`, `client_phone`,
+  `total_price`); schema or policy changes there are SQL the owner runs, never a migration here.
 - n8n webhooks are called only from server functions in `src/lib/webhooks.functions.ts`, with URLs
   in the `N8N_BOOKING_WEBHOOK` / `N8N_REPORT_WEBHOOK` secrets: browser calls fail on CORS and
   would expose unauthenticated webhook URLs.
-- Cars and bookings hold customer contact data: every table policy and server function requires
-  `has_role(uid, 'admin')`; the first account to sign up is granted admin by a signup trigger.
-- Bookings are created through the `create_booking` database function (insert + car status in one
-  transaction, total computed in the database), never by two separate client writes.
+- Server functions use `requireCrmAdmin` (`src/lib/crm-auth-middleware.ts`), which verifies the
+  CRM project's token and its `is_crm_admin()` function; `attachCrmAuth` in `src/start.ts` sends it.
+- A booking claims the car first (status update guarded by the current status), then inserts the
+  booking and rolls the car back if the insert fails, so one car cannot be booked twice.
 - The whole app sits under `src/routes/_authenticated/`; there is no `src/routes/index.tsx`.

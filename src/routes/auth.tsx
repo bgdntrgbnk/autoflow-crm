@@ -1,12 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
-import { CarFront } from "lucide-react";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { CarFront, Loader2 } from "lucide-react";
+import { type FormEvent, useEffect, useState } from "react";
+import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
-import { lovable } from "@/integrations/lovable/index";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { crmDb } from "@/lib/crm-db";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -23,39 +24,26 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-type Provider = "google" | "lovable";
+const credentials = z.object({
+  email: z.string().trim().email("Вкажіть коректний email").max(255),
+  password: z.string().min(6, "Пароль має містити щонайменше 6 символів").max(72),
+});
 
-function GoogleLogo() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-      />
-    </svg>
-  );
-}
+type Mode = "sign-in" | "sign-up";
 
 function AuthPage() {
   const navigate = useNavigate();
-  const [pending, setPending] = useState<Provider | null>(null);
+  const [mode, setMode] = useState<Mode>("sign-in");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  // Already signed in (or just returned from the provider): go to the CRM.
+  // Already signed in (or just returned from the confirmation email): go to the CRM.
   useEffect(() => {
     let active = true;
-    supabase.auth
+    crmDb.auth
       .getSession()
       .then(({ data }) => {
         if (active && data.session) return navigate({ to: "/", replace: true });
@@ -67,24 +55,49 @@ function AuthPage() {
     };
   }, [navigate]);
 
-  async function signIn(provider: Provider) {
-    setPending(provider);
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    const parsed = credentials.safeParse({ email, password });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Перевірте дані форми");
+      return;
+    }
+    setPending(true);
     try {
-      const result = await lovable.auth.signInWithOAuth(provider, {
-        redirect_uri: `${window.location.origin}/auth`,
-      });
-      if (result.error) {
-        toast.error("Не вдалося увійти. Спробуйте ще раз.");
-        return;
+      if (mode === "sign-in") {
+        const { error: signInError } = await crmDb.auth.signInWithPassword(parsed.data);
+        if (signInError) {
+          setError(
+            signInError.code === "email_not_confirmed"
+              ? "Спершу підтвердьте email — лист уже у вашій пошті."
+              : "Невірний email або пароль.",
+          );
+          return;
+        }
+      } else {
+        const { data, error: signUpError } = await crmDb.auth.signUp({
+          ...parsed.data,
+          options: { emailRedirectTo: `${window.location.origin}/auth` },
+        });
+        if (signUpError) {
+          setError("Не вдалося створити акаунт. Можливо, він уже існує — спробуйте увійти.");
+          return;
+        }
+        if (!data.session) {
+          setNotice("Ми надіслали лист для підтвердження. Відкрийте його, а потім увійдіть.");
+          setMode("sign-in");
+          return;
+        }
       }
-      if (result.redirected) return;
+      // A leftover session from the earlier sign-in method must not travel with server calls.
+      await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
       await navigate({ to: "/", replace: true });
     } finally {
-      setPending(null);
+      setPending(false);
     }
   }
-
-  const buttonClass = "h-10 w-full justify-center gap-2.5 px-3 [&_svg]:size-[18px]";
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -94,30 +107,66 @@ function AuthPage() {
         </div>
         <h1 className="mt-5 text-xl font-semibold tracking-tight">AutoFlow CRM</h1>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          Увійдіть, щоб керувати автопарком і бронюваннями.
+          {mode === "sign-in"
+            ? "Увійдіть, щоб керувати автопарком і бронюваннями."
+            : "Створіть акаунт для роботи з CRM."}
         </p>
-        <div className="mt-6 grid gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={pending !== null}
-            onClick={() => signIn("google")}
-            className={`${buttonClass} border-google-border bg-google text-google-foreground shadow-none hover:bg-google hover:text-google-foreground`}
-          >
-            <GoogleLogo />
-            Продовжити з Google
+
+        <form onSubmit={onSubmit} className="mt-6 grid gap-4" noValidate>
+          <div className="grid gap-1.5">
+            <Label htmlFor="auth-email">Email</Label>
+            <Input
+              id="auth-email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              maxLength={255}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="auth-password">Пароль</Label>
+            <Input
+              id="auth-password"
+              type="password"
+              autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
+              value={password}
+              maxLength={72}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          </div>
+
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+          {notice ? (
+            <p role="status" className="text-sm text-success">
+              {notice}
+            </p>
+          ) : null}
+
+          <Button type="submit" disabled={pending} className="h-10 w-full">
+            {pending ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+            {mode === "sign-in" ? "Увійти" : "Створити акаунт"}
           </Button>
-          <Button
+        </form>
+
+        <p className="mt-5 text-center text-sm text-muted-foreground">
+          {mode === "sign-in" ? "Ще немає акаунта?" : "Вже маєте акаунт?"}{" "}
+          <button
             type="button"
-            variant="outline"
-            disabled={pending !== null}
-            onClick={() => signIn("lovable")}
-            className={`${buttonClass} shadow-none`}
+            className="font-medium text-primary underline-offset-4 hover:underline"
+            onClick={() => {
+              setMode(mode === "sign-in" ? "sign-up" : "sign-in");
+              setError(null);
+              setNotice(null);
+            }}
           >
-            <LovableMark />
-            Продовжити з Lovable
-          </Button>
-        </div>
+            {mode === "sign-in" ? "Зареєструватися" : "Увійти"}
+          </button>
+        </p>
       </div>
     </main>
   );
