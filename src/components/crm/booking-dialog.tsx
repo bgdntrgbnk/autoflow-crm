@@ -1,0 +1,251 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Loader2, Plus } from "lucide-react";
+import { type FormEvent, useState } from "react";
+import { toast } from "sonner";
+import { z } from "zod";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { supabase } from "@/integrations/supabase/client";
+import { bookingTotal, type Car, formatUsd } from "@/lib/crm";
+import { notifyBookingWebhook } from "@/lib/webhooks.functions";
+
+const formSchema = z.object({
+  carId: z.string().uuid("Оберіть авто"),
+  name: z.string().trim().min(2, "Вкажіть ім'я клієнта").max(100, "Ім'я задовге"),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[\d\s()-]{7,20}$/, "Вкажіть коректний телефон"),
+  days: z
+    .number("Вкажіть кількість днів")
+    .int("Кількість днів має бути цілим числом")
+    .min(1, "Мінімум 1 день")
+    .max(365, "Максимум 365 днів"),
+});
+
+export function BookingDialog({ cars }: { cars: Car[] }) {
+  const queryClient = useQueryClient();
+  const notify = useServerFn(notifyBookingWebhook);
+  const [open, setOpen] = useState(false);
+  const [carId, setCarId] = useState("");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [days, setDays] = useState("1");
+  const [error, setError] = useState<string | null>(null);
+
+  const available = cars.filter((car) => car.status === "available");
+  const selected = available.find((car) => car.id === carId);
+  const total = selected ? bookingTotal(Number(days), selected.daily_rate) : 0;
+
+  const reset = () => {
+    setCarId("");
+    setName("");
+    setPhone("");
+    setDays("1");
+    setError(null);
+  };
+
+  const createBooking = useMutation({
+    mutationFn: async (input: z.infer<typeof formSchema>) => {
+      const { data, error: rpcError } = await supabase.rpc("create_booking", {
+        _car_id: input.carId,
+        _customer_name: input.name,
+        _customer_phone: input.phone,
+        _days: input.days,
+      });
+      if (rpcError) throw rpcError;
+      return data;
+    },
+    onSuccess: async (booking) => {
+      const car = cars.find((item) => item.id === booking.car_id);
+      toast.success("Бронь створено", {
+        description: `${booking.customer_name} · ${formatUsd(booking.total_amount)}`,
+      });
+      setOpen(false);
+      reset();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["cars"] }),
+        queryClient.invalidateQueries({ queryKey: ["bookings"] }),
+      ]);
+
+      // The booking is already saved; a webhook outage must not undo it.
+      if (!car) return;
+      try {
+        const result = await notify({
+          data: {
+            booking,
+            car: {
+              model: car.model,
+              license_plate: car.license_plate,
+              daily_rate: car.daily_rate,
+            },
+          },
+        });
+        if (!result.ok) {
+          toast.warning("Бронь збережено, але сповіщення в n8n не надіслано", {
+            description:
+              result.reason === "not_configured"
+                ? "Адресу вебхука не налаштовано."
+                : "Вебхук зараз недоступний.",
+          });
+        }
+      } catch {
+        toast.warning("Бронь збережено, але сповіщення в n8n не надіслано", {
+          description: "Вебхук зараз недоступний.",
+        });
+      }
+    },
+    onError: () => {
+      toast.error("Не вдалося створити бронь", {
+        description: "Можливо, це авто вже зайняте. Оновіть сторінку і спробуйте ще раз.",
+      });
+    },
+  });
+
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const parsed = formSchema.safeParse({ carId, name, phone, days: Number(days) });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Перевірте дані форми");
+      return;
+    }
+    setError(null);
+    createBooking.mutate(parsed.data);
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) reset();
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button type="button">
+          <Plus aria-hidden="true" />
+          Нова бронь
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Нова бронь</DialogTitle>
+          <DialogDescription>Оберіть вільне авто та вкажіть дані клієнта.</DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={onSubmit} className="grid gap-4" noValidate>
+          <div className="grid gap-1.5">
+            <Label htmlFor="booking-car">Авто</Label>
+            <Select value={carId} onValueChange={setCarId} disabled={available.length === 0}>
+              <SelectTrigger id="booking-car">
+                <SelectValue
+                  placeholder={available.length === 0 ? "Немає вільних авто" : "Оберіть авто"}
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {available.map((car) => (
+                  <SelectItem key={car.id} value={car.id}>
+                    {car.model} · {formatUsd(car.daily_rate)}/день
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label htmlFor="booking-name">Ім'я клієнта</Label>
+            <Input
+              id="booking-name"
+              value={name}
+              maxLength={100}
+              autoComplete="off"
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]">
+            <div className="grid gap-1.5">
+              <Label htmlFor="booking-phone">Телефон</Label>
+              <Input
+                id="booking-phone"
+                type="tel"
+                value={phone}
+                maxLength={20}
+                placeholder="+380 XX XXX XX XX"
+                autoComplete="off"
+                onChange={(event) => setPhone(event.target.value)}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="booking-days">Днів</Label>
+              <Input
+                id="booking-days"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={365}
+                step={1}
+                value={days}
+                onChange={(event) => setDays(event.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between rounded-lg bg-muted px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">Сума</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {selected
+                  ? `${days || 0} дн. × ${formatUsd(selected.daily_rate)}`
+                  : "Оберіть авто для розрахунку"}
+              </p>
+            </div>
+            <p
+              data-testid="booking-total"
+              className="shrink-0 text-xl font-semibold tracking-tight tabular-nums"
+            >
+              {formatUsd(total)}
+            </p>
+          </div>
+
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              Скасувати
+            </Button>
+            <Button type="submit" disabled={createBooking.isPending}>
+              {createBooking.isPending ? (
+                <Loader2 className="animate-spin" aria-hidden="true" />
+              ) : null}
+              Створити бронь
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -45,3 +45,14 @@ Common findings:
   handler.
 - Component defined inside a component: move it to module level.
 - File over 600 lines: move a component, hook or helper into its own file.
+
+## AutoFlow CRM
+
+- n8n webhooks are called only from server functions in `src/lib/webhooks.functions.ts`, with URLs
+  in the `N8N_BOOKING_WEBHOOK` / `N8N_REPORT_WEBHOOK` secrets: browser calls fail on CORS and
+  would expose unauthenticated webhook URLs.
+- Cars and bookings hold customer contact data: every table policy and server function requires
+  `has_role(uid, 'admin')`; the first account to sign up is granted admin by a signup trigger.
+- Bookings are created through the `create_booking` database function (insert + car status in one
+  transaction, total computed in the database), never by two separate client writes.
+- The whole app sits under `src/routes/_authenticated/`; there is no `src/routes/index.tsx`.
