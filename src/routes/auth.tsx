@@ -100,73 +100,103 @@ function AuthPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm rounded-xl border bg-card p-8 shadow-card">
-        <div className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-          <CarFront className="size-5" aria-hidden="true" />
+    <main className="app-bg grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+      <section className="hidden flex-col justify-between border-r p-12 lg:flex">
+        <div className="flex items-center gap-3">
+          <div className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-glow">
+            <CarFront className="size-5" aria-hidden="true" />
+          </div>
+          <p className="font-display text-base font-bold tracking-tight">AutoFlow CRM</p>
         </div>
-        <h1 className="mt-5 text-xl font-semibold tracking-tight">AutoFlow CRM</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          {mode === "sign-in"
-            ? "Увійдіть, щоб керувати автопарком і бронюваннями."
-            : "Створіть акаунт для роботи з CRM."}
-        </p>
+        <div>
+          <p className="font-display text-5xl leading-[1.1] font-bold tracking-tight text-balance xl:text-6xl">
+            Кожне авто. Кожна бронь. <span className="text-primary">Одна панель.</span>
+          </p>
+          <p className="mt-6 max-w-md text-base text-muted-foreground">
+            Статуси автопарку, нові бронювання та AI-звіти для вашого прокату.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs font-semibold text-muted-foreground">
+          <span className="rounded-full border px-3 py-1.5">Автопарк</span>
+          <span className="rounded-full border px-3 py-1.5">Бронювання</span>
+          <span className="rounded-full border px-3 py-1.5">AI-звіти</span>
+        </div>
+      </section>
 
-        <form onSubmit={onSubmit} className="mt-6 grid gap-4" noValidate>
-          <div className="grid gap-1.5">
-            <Label htmlFor="auth-email">Email</Label>
-            <Input
-              id="auth-email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              maxLength={255}
-              onChange={(event) => setEmail(event.target.value)}
-            />
+      <div className="flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-sm rounded-3xl border bg-card/80 p-8 shadow-card backdrop-blur-md">
+          <div className="flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-glow lg:hidden">
+            <CarFront className="size-5" aria-hidden="true" />
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="auth-password">Пароль</Label>
-            <Input
-              id="auth-password"
-              type="password"
-              autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
-              value={password}
-              maxLength={72}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </div>
+          <h1 className="mt-5 font-display text-2xl font-bold tracking-tight lg:mt-0">
+            {mode === "sign-in" ? "З поверненням" : "Новий акаунт"}
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {mode === "sign-in"
+              ? "Увійдіть, щоб керувати автопарком і бронюваннями."
+              : "Створіть акаунт для роботи з CRM."}
+          </p>
 
-          {error ? (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          ) : null}
-          {notice ? (
-            <p role="status" className="text-sm text-success">
-              {notice}
-            </p>
-          ) : null}
+          <form onSubmit={onSubmit} className="mt-6 grid gap-4" noValidate>
+            <div className="grid gap-1.5">
+              <Label htmlFor="auth-email">Email</Label>
+              <Input
+                id="auth-email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                maxLength={255}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="auth-password">Пароль</Label>
+              <Input
+                id="auth-password"
+                type="password"
+                autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
+                value={password}
+                maxLength={72}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </div>
 
-          <Button type="submit" disabled={pending} className="h-10 w-full">
-            {pending ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
-            {mode === "sign-in" ? "Увійти" : "Створити акаунт"}
-          </Button>
-        </form>
+            {error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            ) : null}
+            {notice ? (
+              <p role="status" className="text-sm text-success">
+                {notice}
+              </p>
+            ) : null}
 
-        <p className="mt-5 text-center text-sm text-muted-foreground">
-          {mode === "sign-in" ? "Ще немає акаунта?" : "Вже маєте акаунт?"}{" "}
-          <button
-            type="button"
-            className="font-medium text-primary underline-offset-4 hover:underline"
-            onClick={() => {
-              setMode(mode === "sign-in" ? "sign-up" : "sign-in");
-              setError(null);
-              setNotice(null);
-            }}
-          >
-            {mode === "sign-in" ? "Зареєструватися" : "Увійти"}
-          </button>
-        </p>
+            <Button
+              type="submit"
+              disabled={pending}
+              className="h-11 w-full rounded-full font-semibold shadow-glow"
+            >
+              {pending ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+              {mode === "sign-in" ? "Увійти" : "Створити акаунт"}
+            </Button>
+          </form>
+
+          <p className="mt-5 text-center text-sm text-muted-foreground">
+            {mode === "sign-in" ? "Ще немає акаунта?" : "Вже маєте акаунт?"}{" "}
+            <button
+              type="button"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+              onClick={() => {
+                setMode(mode === "sign-in" ? "sign-up" : "sign-in");
+                setError(null);
+                setNotice(null);
+              }}
+            >
+              {mode === "sign-in" ? "Зареєструватися" : "Увійти"}
+            </button>
+          </p>
+        </div>
       </div>
     </main>
   );

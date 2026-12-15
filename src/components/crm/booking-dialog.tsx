@@ -161,14 +161,14 @@ export function BookingDialog({ cars }: { cars: Car[] }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button type="button">
+        <Button type="button" className="rounded-full px-5 font-semibold shadow-glow">
           <Plus aria-hidden="true" />
           Нова бронь
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Нова бронь</DialogTitle>
+          <DialogTitle className="font-display text-lg font-bold">Нова бронь</DialogTitle>
           <DialogDescription>Оберіть вільне авто та вкажіть дані клієнта.</DialogDescription>
         </DialogHeader>
 
@@ -230,7 +230,7 @@ export function BookingDialog({ cars }: { cars: Car[] }) {
             </div>
           </div>
 
-          <div className="flex items-center justify-between rounded-lg bg-muted px-4 py-3">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary/10 px-4 py-3.5">
             <div className="min-w-0">
               <p className="text-xs text-muted-foreground">Сума</p>
               <p className="truncate text-xs text-muted-foreground">
@@ -241,7 +241,7 @@ export function BookingDialog({ cars }: { cars: Car[] }) {
             </div>
             <p
               data-testid="booking-total"
-              className="shrink-0 text-xl font-semibold tracking-tight tabular-nums"
+              className="shrink-0 font-display text-2xl font-bold tracking-tight text-primary tabular-nums"
             >
               {formatUsd(total)}
             </p>
@@ -257,7 +257,7 @@ export function BookingDialog({ cars }: { cars: Car[] }) {
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Скасувати
             </Button>
-            <Button type="submit" disabled={createBooking.isPending}>
+            <Button type="submit" className="font-semibold" disabled={createBooking.isPending}>
               {createBooking.isPending ? (
                 <Loader2 className="animate-spin" aria-hidden="true" />
               ) : null}

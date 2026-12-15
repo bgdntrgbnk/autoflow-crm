@@ -60,14 +60,14 @@ function Header({ children }: { children?: React.ReactNode }) {
   const { user } = Route.useRouteContext();
   const signOut = useSignOut();
   return (
-    <header className="sticky top-0 z-10 border-b bg-background/85 backdrop-blur-sm">
+    <header className="sticky top-0 z-10 border-b bg-background/70 backdrop-blur-md">
       <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-glow">
             <CarFront className="size-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold tracking-tight">AutoFlow CRM</p>
+            <p className="truncate font-display text-sm font-bold tracking-tight">AutoFlow CRM</p>
             <p className="hidden truncate text-xs text-muted-foreground sm:block">{user.email}</p>
           </div>
         </div>
@@ -92,12 +92,23 @@ function Crm() {
   const { data: bookings } = useSuspenseQuery(bookingsQuery);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="app-bg min-h-screen">
       <Header>
         <BookingDialog cars={cars} />
       </Header>
-      <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 sm:px-6 sm:py-8">
-        <h1 className="sr-only">AutoFlow CRM</h1>
+      <main className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:px-6 sm:py-12">
+        <div className="mb-2">
+          <p className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold tracking-wide text-primary uppercase">
+            <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+            Панель керування
+          </p>
+          <h1 className="mt-4 font-display text-3xl leading-tight font-bold tracking-tight text-balance sm:text-5xl">
+            Автопарк <span className="text-primary">під контролем</span>
+          </h1>
+          <p className="mt-3 max-w-xl text-sm text-muted-foreground sm:text-base">
+            Вільні авто, активні броні та виручка — на одному екрані.
+          </p>
+        </div>
         <KpiCards kpis={computeKpis(cars, bookings)} />
         <Fleet cars={cars} />
         <AiAnalyst cars={cars} bookings={bookings} />
@@ -108,11 +119,11 @@ function Crm() {
 
 function NoAccess() {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="app-bg min-h-screen">
       <Header />
       <main className="mx-auto flex max-w-md flex-col items-center px-4 py-24 text-center">
         <ShieldAlert className="size-8 text-muted-foreground" aria-hidden="true" />
-        <h1 className="mt-4 text-lg font-semibold tracking-tight">Немає доступу</h1>
+        <h1 className="mt-4 font-display text-lg font-bold tracking-tight">Немає доступу</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Цей акаунт ще не має доступу до таблиць CRM. Доступ відкриває власник бази у своєму
           проєкті Supabase.
@@ -126,7 +137,7 @@ function DashboardError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   console.error(error);
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-4 text-center">
+    <main className="flex min-h-screen flex-col items-center justify-center gap-4 app-bg px-4 text-center">
       <h1 className="text-lg font-semibold tracking-tight">Не вдалося завантажити дані</h1>
       <p className="text-sm text-muted-foreground">Перевірте з'єднання і спробуйте ще раз.</p>
       <Button
@@ -144,7 +155,7 @@ function DashboardError({ error, reset }: ErrorComponentProps) {
 
 function DashboardNotFound() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4">
+    <main className="flex min-h-screen items-center justify-center app-bg px-4">
       <p className="text-sm text-muted-foreground">Сторінку не знайдено.</p>
     </main>
   );
