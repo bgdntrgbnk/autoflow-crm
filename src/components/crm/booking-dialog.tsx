@@ -36,7 +36,7 @@ const formSchema = z.object({
     .trim()
     .regex(/^\+?[\d\s()-]{7,20}$/, "Вкажіть коректний телефон"),
   days: z
-    .number("Вкажіть кількість днів")
+    .number({ message: "Вкажіть кількість днів" })
     .int("Кількість днів має бути цілим числом")
     .min(1, "Мінімум 1 день")
     .max(365, "Максимум 365 днів"),
@@ -69,13 +69,15 @@ export function BookingDialog({ cars }: { cars: Car[] }) {
       const car = available.find((item) => item.id === input.carId);
       if (!car) throw new Error("car is not available");
 
-      // Claim the car first, so two people cannot book the same car at once.
-      const claim = crmDb.from("cars").update({ status: "rented" }).eq("id", car.id);
-      const { data: claimed, error: claimError } = await (
-        car.status === null ? claim.is("status", null) : claim.eq("status", car.status)
-      ).select("id");
+      // Claim the car first so two requests cannot book the same car simultaneously.
+      const { data: claimed, error: claimError } = await crmDb
+        .from("cars")
+        .update({ status: "rented" })
+        .eq("id", car.id)
+        .eq("status", "available")
+        .select("id");
       if (claimError) throw claimError;
-      if (claimed.length === 0) throw new Error("car is not available");
+      if (!claimed || claimed.length === 0) throw new Error("car is not available");
 
       const { data, error: insertError } = await crmDb
         .from("bookings")
@@ -89,14 +91,15 @@ export function BookingDialog({ cars }: { cars: Car[] }) {
         })
         .select()
         .single();
+
       if (insertError) {
+        // Roll back the car status if the booking insert failed.
         await crmDb.from("cars").update({ status: "available" }).eq("id", car.id);
         throw insertError;
       }
-      return data;
+      return { booking: data, car };
     },
-    onSuccess: async (booking) => {
-      const car = cars.find((item) => item.id === booking.car_id);
+    onSuccess: async ({ booking, car }) => {
       toast.success("Бронь створено", {
         description: `${booking.client_name} · ${formatUsd(booking.total_price)}`,
       });
@@ -107,12 +110,20 @@ export function BookingDialog({ cars }: { cars: Car[] }) {
         queryClient.invalidateQueries({ queryKey: ["bookings"] }),
       ]);
 
-      // The booking is already saved; a webhook outage must not undo it.
-      if (!car) return;
+      // The booking is already saved — a webhook outage must not undo it.
       try {
         const result = await notify({
           data: {
-            booking,
+            booking: {
+              id: booking.id,
+              car_id: booking.car_id,
+              client_name: booking.client_name,
+              client_phone: booking.client_phone,
+              days: booking.days,
+              total_price: booking.total_price,
+              status: booking.status,
+              created_at: booking.created_at,
+            },
             car: {
               model: car.model,
               plate_number: car.plate_number,

@@ -9,6 +9,7 @@ import { CarFront, LogOut, ShieldAlert } from "lucide-react";
 
 import { AiAnalyst } from "@/components/crm/ai-analyst";
 import { BookingDialog } from "@/components/crm/booking-dialog";
+import { BookingsTable } from "@/components/crm/bookings-table";
 import { Fleet } from "@/components/crm/fleet";
 import { KpiCards } from "@/components/crm/kpi-cards";
 import { Button } from "@/components/ui/button";
@@ -111,6 +112,7 @@ function Crm() {
         </div>
         <KpiCards kpis={computeKpis(cars, bookings)} />
         <Fleet cars={cars} />
+        <BookingsTable bookings={bookings} cars={cars} />
         <AiAnalyst cars={cars} bookings={bookings} />
       </main>
     </div>

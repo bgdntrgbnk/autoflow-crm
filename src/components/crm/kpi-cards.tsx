@@ -36,9 +36,9 @@ export function KpiCards({ kpis }: { kpis: Kpis }) {
           className="pointer-events-none absolute -right-6 -bottom-10 size-44 opacity-10"
           aria-hidden="true"
         />
-        <p className="text-sm font-semibold">Всього авто / Доступно зараз</p>
+        <p className="text-sm font-semibold">Доступно зараз / Всього авто</p>
         <p className="mt-6 font-display text-5xl font-bold tracking-tight tabular-nums sm:text-6xl">
-          {kpis.totalCars} <span className="opacity-40">/</span> {kpis.availableCars}
+          {kpis.availableCars} <span className="opacity-40">/</span> {kpis.totalCars}
         </p>
         <div className="relative mt-6">
           <div className="flex items-center justify-between text-xs font-semibold">

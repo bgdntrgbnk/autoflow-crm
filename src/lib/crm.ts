@@ -6,8 +6,9 @@ export type Car = CrmDatabase["public"]["Tables"]["cars"]["Row"];
 export type Booking = CrmDatabase["public"]["Tables"]["bookings"]["Row"];
 export type CarStatus = "available" | "rented" | "maintenance";
 
-export function toCarStatus(value: string | null): CarStatus {
-  return value === "rented" || value === "maintenance" ? value : "available";
+export function toCarStatus(value: string | null | undefined): CarStatus {
+  if (value === "rented" || value === "maintenance") return value;
+  return "available";
 }
 
 /** Booking price rule: number of days times the car's daily rate. */
@@ -42,7 +43,6 @@ export function formatUsd(amount: number): string {
 export const accessQuery = queryOptions({
   queryKey: ["access"],
   queryFn: async () => {
-    // A missing function or permission counts as "no access": the page then explains what to do.
     const { data, error } = await crmDb.rpc("is_crm_admin");
     return !error && data === true;
   },

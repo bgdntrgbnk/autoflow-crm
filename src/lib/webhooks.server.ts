@@ -33,10 +33,17 @@ export function parseReportBody(body: string): string | null {
   }
 }
 
+function webhookHeaders(): HeadersInit {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const secret = process.env["N8N_WEBHOOK_SECRET"];
+  if (secret) headers["X-Webhook-Secret"] = secret;
+  return headers;
+}
+
 async function postJson(url: string, payload: unknown, timeoutMs: number): Promise<Response> {
   return fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: webhookHeaders(),
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(timeoutMs),
   });

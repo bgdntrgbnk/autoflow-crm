@@ -1,51 +1,73 @@
 # AutoFlow CRM
 
-Створи сучасний, чистий односторінковий веб-додаток (React + Vite + Tailwind CSS + Lucide Icons) — міні-CRM для компанії з прокату авто "AutoFlow CRM".
+Міні-CRM для компанії з прокату авто. Дозволяє керувати автопарком, бронюваннями та переглядати аналітику — все на одному екрані.
 
-Підключення до БД:
-Використай `@supabase/supabase-js`. URL і ANON_KEY бери з `.env` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`).
+![AutoFlow CRM dashboard](https://raw.githubusercontent.com/placeholder/autoflow-crm/main/public/preview.png)
 
-Функціонал інтерфейсу:
-1. Верхня панель KPI (3 картки):
-   - Всього авто / Доступно зараз
-   - Активні бронювання
-   - Загальна виручка ($ сума всіх бронювань)
+## Стек
 
-2. Блок "Автопарк" (таблиця або картки):
-   - Відображає авто з таблиці `cars` (модель, держномер, ціна/день, кольоровий бейдж статусу: available, rented, maintenance).
-   - Можливість швидко змінити статус авто (наприклад, повернути з ТО в available або завершити оренду).
+| Шар | Технологія |
+|-----|-----------|
+| Фреймворк | [TanStack Start](https://tanstack.com/start) (React 19, SSR) |
+| Роутинг | [TanStack Router](https://tanstack.com/router) з file-based routing |
+| Сервер стану | [TanStack Query](https://tanstack.com/query) |
+| База даних | [Supabase](https://supabase.com) (PostgreSQL + Auth + RLS) |
+| Стилі | [Tailwind CSS v4](https://tailwindcss.com) + [shadcn/ui](https://ui.shadcn.com) |
+| Валідація | [Zod](https://zod.dev) |
+| Тести | [Vitest](https://vitest.dev) |
+| AI-звіти | [n8n](https://n8n.io) webhook → LLM → Markdown |
 
-3. Модальне вікно або бічна форма "Нова бронь":
-   - Вибір доступного авто (тільки зі статусом `available`), ім'я клієнта, телефон, кількість днів.
-   - Автоматичний підрахунок суми (`days * daily_rate`).
-   - При сабміті:
-     а) записує нову бронь у таблицю `bookings`;
-     б) оновлює статус цього авто в `cars` на `rented`;
-     в) відправляє POST-запит на вебхук `VITE_N8N_BOOKING_WEBHOOK` з даними броні (обгорни в try/catch, щоб навіть якщо вебхук тимчасово офлайн, бронь зберігалась в БД і показувалось toast-сповіщення).
+## Функціонал
 
-4. Блок "AI-аналітик автопарку":
-   - Кнопка "Згенерувати AI-звіт".
-   - При кліку відправляє поточні масиви `cars` та `bookings` на POST-вебхук `VITE_N8N_REPORT_WEBHOOK`, показує стан завантаження і красиво рендерить отриманий Markdown-текст звіту.
+- **Автопарк** — картки авто з кольоровими статусами (доступне / в оренді / на ТО), зміна статусу в один клік
+- **Бронювання** — діалог з вибором авто, автоматичним підрахунком суми і захистом від паралельного бронювання (optimistic locking)
+- **KPI-панель** — загальна кількість авто, доступні, активні броні, виручка
+- **Таблиця бронювань** — список усіх броней з фільтром по статусу
+- **AI-аналітик** — звіт по поточних даних через n8n + LLM, рендер Markdown
+- **Авторизація** — Supabase Auth + RLS, роль `admin` через `is_crm_admin()`, захист server functions middleware
 
-Дизайн: світла тема, мінімалістичний SaaS-стиль (як Linear або Stripe), адаптив під мобілку, без зайвої води.
+## Архітектурні рішення
 
-This project was built with [Lovable](https://lovable.dev).
+- Server functions (`createServerFn`) перевіряють JWT і роль адміна на сервері — клієнт не може обійти
+- При бронюванні спочатку блокується рядок авто (`FOR UPDATE` через атомарну RPC `create_booking`), щоб два запити одночасно не забронювали одне авто
+- Webhook n8n не може скасувати вже збережене бронювання — помилка ловиться окремо і показується як `toast.warning`
 
-## Build with Lovable
+## Локальний запуск
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/90e94e3c-17f1-5796-a3f0-13edc722eaf9).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Потрібен [Bun](https://bun.sh/) або Node.js ≥ 18.
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+git clone <url>
+cd autoflow-crm
+cp .env.example .env   # заповни змінні (див. нижче)
+bun install
+bun dev
 ```
+
+### Змінні середовища
+
+```env
+# Supabase проект з CRM даними
+CRM_SUPABASE_URL=https://xxxx.supabase.co
+CRM_SUPABASE_KEY=sb_publishable_...
+
+# n8n webhook для сповіщень про нові броні (необов'язково)
+N8N_BOOKING_WEBHOOK=https://your-n8n.cloud/webhook/...
+
+# n8n webhook для генерації AI-звіту (необов'язково)
+N8N_REPORT_WEBHOOK=https://your-n8n.cloud/webhook/...
+```
+
+### База даних
+
+SQL-міграція знаходиться в `supabase/migrations/0000_create_autoflow_crm.sql`. Запусти її у своєму Supabase проекті через SQL Editor.
+
+Перший акаунт, який реєструється, автоматично отримує роль `admin`.
+
+## Тести
+
+```sh
+bun test
+```
+
+Покриті юніт-тестами: логіка розрахунку вартості броні, обчислення KPI, парсер відповіді n8n, базовий роутинг.

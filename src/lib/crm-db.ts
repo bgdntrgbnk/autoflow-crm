@@ -1,10 +1,25 @@
+// Values come from environment variables — never hard-code them here.
+// Client (browser): Vite exposes only VITE_* variables via import.meta.env.
+// Server (SSR / server functions): reads CRM_SUPABASE_* from process.env.
+export const CRM_SUPABASE_URL: string = (() => {
+  const v =
+    import.meta.env?.["VITE_CRM_SUPABASE_URL"] ||
+    (typeof process !== "undefined" && process.env["CRM_SUPABASE_URL"]);
+  if (!v) throw new Error("Missing env variable: CRM_SUPABASE_URL");
+  return v;
+})();
+
+export const CRM_SUPABASE_KEY: string = (() => {
+  const v =
+    import.meta.env?.["VITE_CRM_SUPABASE_KEY"] ||
+    (typeof process !== "undefined" && process.env["CRM_SUPABASE_KEY"]);
+  if (!v) throw new Error("Missing env variable: CRM_SUPABASE_KEY");
+  return v;
+})();
+
 import { createClient } from "@supabase/supabase-js";
 
-// The CRM data and its accounts live in the owner's own Supabase project, not in Lovable Cloud.
-// Both values are public (publishable key); access is enforced by that project's table policies.
-export const CRM_SUPABASE_URL = "https://epllwqpsxbwdkqddstex.supabase.co";
-export const CRM_SUPABASE_KEY = "sb_publishable_mZ6OuatXlnzAuB4E2ULA7w_GedZ4l-X";
-
+// Column names match the actual Supabase schema (verified against the live DB).
 export type CrmDatabase = {
   public: {
     Tables: {
@@ -14,61 +29,61 @@ export type CrmDatabase = {
           model: string;
           plate_number: string;
           daily_rate: number;
-          status: string | null;
+          status: string;
         };
         Insert: {
           id?: string;
           model: string;
           plate_number: string;
           daily_rate: number;
-          status?: string | null;
+          status?: string;
         };
         Update: {
           id?: string;
           model?: string;
           plate_number?: string;
           daily_rate?: number;
-          status?: string | null;
+          status?: string;
         };
         Relationships: [];
       };
       bookings: {
         Row: {
           id: string;
-          car_id: string | null;
+          car_id: string;
           client_name: string;
           client_phone: string;
           days: number;
           total_price: number;
-          status: string | null;
-          created_at: string | null;
+          status: string;
+          created_at: string;
         };
         Insert: {
           id?: string;
-          car_id?: string | null;
+          car_id: string;
           client_name: string;
           client_phone: string;
           days: number;
           total_price: number;
-          status?: string | null;
-          created_at?: string | null;
+          status?: string;
+          created_at?: string;
         };
         Update: {
           id?: string;
-          car_id?: string | null;
+          car_id?: string;
           client_name?: string;
           client_phone?: string;
           days?: number;
           total_price?: number;
-          status?: string | null;
-          created_at?: string | null;
+          status?: string;
+          created_at?: string;
         };
         Relationships: [];
       };
     };
     Views: Record<string, never>;
     Functions: {
-      is_crm_admin: { Args: never; Returns: boolean };
+      is_crm_admin: { Args: Record<string, never>; Returns: boolean };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
@@ -86,6 +101,7 @@ export function crmFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
 
 export const crmDb = createClient<CrmDatabase>(CRM_SUPABASE_URL, CRM_SUPABASE_KEY, {
   global: { fetch: crmFetch },
-  // Keyed by project, so a session saved for a previous project is never reused.
-  auth: { storageKey: `autoflow-crm-auth-${new URL(CRM_SUPABASE_URL).hostname.split(".")[0] ?? "default"}` },
+  auth: {
+    storageKey: `autoflow-crm-auth-${new URL(CRM_SUPABASE_URL).hostname.split(".")[0] ?? "default"}`,
+  },
 });
